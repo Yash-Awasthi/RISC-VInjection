@@ -73,3 +73,18 @@ def test_make_target_is_phony(target):
 
 def test_setup_is_exactly_the_setup_script():
     assert dry_run("setup") == "scripts/setup.sh"
+
+
+def summary_targets():
+    for line in MAKEFILE.read_text(encoding="utf-8").splitlines():
+        if line.startswith("CHECK_TARGETS"):
+            return line.split(":=", 1)[1].split()
+    return []
+
+
+@pytest.mark.parametrize("target", sorted(summary_targets()))
+def test_every_summary_target_has_a_rule(target):
+    # `make check` runs this list, so a name with no recipe fails the whole gate
+    # while every other row in the summary still reads "pass".
+    assert target in phony_names(), f"{target} is in CHECK_TARGETS but not in .PHONY"
+    dry_run(target)

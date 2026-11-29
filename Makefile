@@ -10,6 +10,7 @@
 #   make check-sim   bare-metal tests on QEMU and Spike
 #   make check-recog recognizer: recognized loops vs plain loops, at run time
 #   make check-perf  the published per-shape numbers against their raw CSV
+#   make check-make  the Makefile's own wiring, and every summary target's rule
 #   make check-lint  ruff and mypy over scripts/ and tools/
 #   make check-shell  shellcheck on scripts/*.sh
 #   make check-artifacts  every file in artifacts/ names the command that produced it
@@ -46,7 +47,7 @@ $(PY):
 	$(PY) -m pip install -q --no-deps -e .
 
 # One summary row per target at the end; a failing row exits non-zero.
-CHECK_TARGETS := check-build-info check-info check-core check-gcc check-sched check-demo check-sim check-recog check-perf check-lint check-shell check-artifacts
+CHECK_TARGETS := check-build-info check-info check-core check-gcc check-sched check-demo check-sim check-recog check-perf check-lint check-shell check-artifacts check-make
 
 check:
 	bash scripts/check-summary.sh $(CHECK_TARGETS)
@@ -85,6 +86,11 @@ check-sim: $(PY)
 check-recog:
 	$(MAKE) -C tests/recog check
 
+# The numbers docs/results.md publishes, re-derived from the CSVs the two
+# simulators wrote in tests/perf/expected; no simulator is run here.
+check-perf: $(PY)
+	$(PY) -m pytest -q tests/test_perf.py
+
 check-lint: $(PY)
 	$(PY) -m ruff check scripts tools
 	$(PY) -m mypy scripts tools
@@ -95,6 +101,12 @@ check-shell: $(PY)
 # Every file in artifacts/ carries the command and commit that produced it.
 check-artifacts:
 	scripts/check-artifacts.sh
+
+# The Makefile's own wiring: a target that wraps one script still runs it, and
+# every name in CHECK_TARGETS has a recipe, so `make check` cannot list a
+# target it has no rule for.
+check-make: $(PY)
+	$(PY) -m pytest -q tests/test_make_targets.py
 
 # Slow: applies examples/insns/mac.spec to the four trees, rebuilds them and
 # runs the generated test on QEMU and Spike.  Needs scripts/build.sh first.
@@ -120,7 +132,7 @@ PATCH_CMDS := apply export remove restore check status
 $(addprefix patches-,$(PATCH_CMDS)): patches-%:
 	scripts/patches.sh $*
 
-.PHONY: all build build-binutils build-gcc build-newlib build-libgcc build-dtc build-spike build-qemu build-info check check-build-info check-info check-core check-gcc check-sched check-demo check-sim check-recog check-xinsn-sim check-three-way check-lint check-shell check-artifacts \
+.PHONY: all build build-binutils build-gcc build-newlib build-libgcc build-dtc build-spike build-qemu build-info check check-build-info check-info check-core check-gcc check-sched check-demo check-sim check-recog check-perf check-make check-xinsn-sim check-three-way check-lint check-shell check-artifacts \
   setup artifacts patches-apply patches-export patches-remove \
   patches-restore patches-check patches-status
 
